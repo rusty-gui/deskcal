@@ -1,0 +1,40 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: write
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+      - run: cargo build --release
+      - name: Package portable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target/release/deskcal.exe dist/
+          Copy-Item README.md dist/
+          Copy-Item docs/sync.md dist/
+          '{"sync":"local","gist_id":"","gist_token":"","poll_secs":60,"layer":"bottom","dark":false,"motion":"full","autostart":false,"tz_offset_min":480}' | Set-Content dist/deskcal.json
+          Compress-Archive dist/* deskcal-portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deskcal-windows
+          path: |
+            target/release/deskcal.exe
+            deskcal-portable.zip
+      - name: Release on tag
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            target/release/deskcal.exe
+            deskcal-portable.zip
